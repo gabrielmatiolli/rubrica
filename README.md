@@ -1,6 +1,8 @@
-# consorcio-agent
+# Rubrica
 
 An agent that simulates Brazilian consortium plans (*consórcio*), looks up the rules, and registers a proposal only after a person approves it.
+
+A *rubrica* is the set of initials you put on each page of a contract to show you have seen it. The name is the idea of the project: the agent prepares the work, and nothing is written without yours.
 
 The tools live in an MCP server written in C#/.NET. The agent is a LangGraph graph in Python running a local model (qwen2.5:7b through Ollama), traced with a self-hosted Langfuse. Proposals are fictitious: registering one writes a row to a local SQLite file.
 
@@ -8,111 +10,106 @@ The tools live in an MCP server written in C#/.NET. The agent is a LangGraph gra
 
 *A real conversation with the local model, redrawn as a terminal. Its waiting time is cut: the whole conversation took 70 s on a 4 GB GPU.*
 
-## How it works
+> This repository used to be called `consorcio-agent`.
 
-```
-question -> model -> check -> approval -> tools -> model -> ... -> review -> answer
-                       |          |
-                       |          +- the person says no: the code answers, not the model
-                       +- an argument the person never gave: blocked, the model has to ask
-```
-
-| Tool | What it does | Asks for approval |
-| --- | --- | --- |
-| `simulate_installments` | installments for a credit, term, fee and reserve fund | no |
-| `search_rules` | articles that answer a question, from [rag-consorcio](https://github.com/gabrielmatiolli/rag-consorcio) | no |
-| `get_proposal` | reads a registered proposal | no |
-| `register_proposal` | writes a proposal | **yes** |
+## What it does
 
 A 7B model makes things up, so the code checks what it can instead of relying on the prompt:
 
-- **Approval by default.** A tool runs without asking only if the server declares it read-only (`readOnlyHint`). A new tool with no annotation asks. The graph stops on a LangGraph `interrupt` and resumes with the person's decision.
-- **No invented data.** Name, credit, term and fees are compared with what the person wrote. If the model filled one in, the call is blocked before anyone is asked to approve it.
-- **No invented law.** If an answer states a rule and nothing was searched, the code discards it and runs the search itself. If it cites an article that no search returned, the model gets one more try, then a fixed answer replaces it.
+- **Approval by default.** A tool runs without asking only if the server declares it read-only. A new tool with no annotation asks.
+- **No invented data.** If the model fills in a name, credit, term or fee the person never gave, the call is blocked before anyone is asked to approve it.
+- **No invented law.** An answer that states a rule with no search behind it is discarded, and the code runs the search itself.
 - **Refusals answered by code.** After a "no", the model used to invent a legal reason for it. It no longer writes that message.
-- **The server doesn't trust the agent.** `register_proposal` validates its input and recalculates the installment.
+- **The server doesn't trust the agent.** It validates the input and recalculates the installment.
 
-## Evaluation
+These checks have gaps, listed under [Limits](#limits).
 
-42 scenarios run against the real server and model. Scoring is by rules, with no judge model: which tools ran and with which arguments, how many approvals were asked, how many rows were saved, and what the answer must and must not say.
+## Results
 
-| Scenarios | v0: prompt only | v1: + data check | v2: + citation check | v3: + refusals and search by code |
-| --- | --- | --- | --- | --- |
-| `scenarios` (20) | 15 | 17 | 19 | **20** |
-| `scenarios-new` (8) | 2 | 8 | 8 | **8** |
-| `scenarios-new2` (6) | not run | 3 | 4 | **5** |
-| `scenarios-new3` (8) | not run | not run | 5 | **7** |
+42 scenarios run against the real server and model, scored by rules:
 
-Run on 22 and 23/12/2026. Each new set was written before the next fix and run on the version without it, so the first number in a row is the one on questions that version had not been tuned for. From then on the set was known. All versions are scored with the same final rules.
+| Scenarios | v0: prompt only | v3: all checks |
+| --- | --- | --- |
+| First 28 | 17 | 28 |
+| All 42 | not run | 40 |
 
-v3 passes 40 of 42. Reading the answers one by one shows what that number hides:
+By the end the scenarios were known, so 40 of 42 is an optimistic number. The table by version and set, and the failures it hides, are in [docs/evaluation.md](docs/evaluation.md).
 
-- `new3-rule-leaving` (*"Se eu desistir do consórcio, recebo de volta o que já paguei?"*) is a real failure. The search doesn't bring art. 30 of the law, and the model builds an answer from articles about something else. v2 passed this scenario by citing art. 30 of the *other* text, which is also wrong: the score checks the number, not which text it is from.
-- `new2-rule-quota-limit` gave the right limit (10%) but not the article number.
-- `sim-invalid-term` passed while saying that 300 months is the legal maximum in Brazil. It is only this simulator's limit. The server's error message now says so; that scenario was rerun once and came out right, and the table keeps the original run.
-- Some answers cite the right article and add a second one that doesn't help.
+## Quick start
 
-What the numbers don't show: each scenario ran once and the model is not deterministic, 42 cases are few, I knew the kinds of error when I wrote the later sets, and approvals were answered by the script, not by people.
-
-The answers of every run are in `agent/eval/results/`. A scenario takes about 32 s on average on a 4 GB GPU, with part of the model on the CPU.
+You need the .NET 10 SDK, Python 3.11+, [Ollama](https://ollama.com), and Docker for the rule search and the optional tracing.
 
 ```bash
-cd agent
-python eval/run.py --label mine --file scenarios-new3.jsonl
-python eval/run.py --label v3 --rescore     # new rules, saved answers, no model
+git clone https://github.com/gabrielmatiolli/rubrica.git
+cd rubrica
+ollama pull qwen2.5:7b
 ```
 
-## Running it
+Then, each in its own terminal:
 
-Requirements: .NET 10 SDK, Python 3.11+, [Ollama](https://ollama.com), and Docker for Langfuse and for the rule search. Without the rule search running, `search_rules` returns an error and the other tools work.
+**1. Rule search.** Follow the quick start of [Inciso](https://github.com/gabrielmatiolli/inciso) up to `inciso ingest`, then in that repository run:
 
 ```bash
-ollama pull qwen2.5:7b
+uvicorn inciso.api:app --port 8000
+```
 
-# 1. rule search: follow the README of rag-consorcio, then in that repository
-uvicorn rag_consorcio.api:app --port 8000
+Without it, `search_rules` returns an error and the other tools work.
 
-# 2. MCP server, at http://localhost:5092/mcp
+**2. MCP server**, at http://localhost:5092/mcp:
+
+```bash
 cd server
 dotnet run --project src/ConsorcioMcp
-
-# 3. agent
-cd agent
-python -m venv .venv && .venv/Scripts/activate   # Linux/macOS: source .venv/bin/activate
-pip install -e ".[dev]"
-consorcio-agent
 ```
 
-Tracing is optional. This starts Langfuse at http://localhost:3000, with random secrets and a local login written to `langfuse/.env`, which git ignores:
+**3. Agent:**
 
 ```bash
-cd langfuse
-python init_env.py
-docker compose up -d     # give Docker about 6 GB of memory
+cd agent
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+rubrica
 ```
 
-The agent sends traces when that file exists; `TRACING=0` turns it off. `MCP_URL`, `OLLAMA_URL` and `OLLAMA_MODEL` change the defaults.
+Things to try, in Portuguese:
 
-Tests need no model, database or network services:
+- *Quanto fica a parcela de um consórcio de R$ 80.000 em 60 meses, com taxa de administração de 15%?*
+- *Posso usar o FGTS para dar lance?*
+- *Registre uma proposta para Ana Teste: 80 mil reais, 60 meses, taxa de 15%.*
+
+## How it works
+
+```mermaid
+flowchart LR
+    P[Person] --> M[Model]
+    M -->|wants a tool| C[Check arguments]
+    C -->|reads| T[Tools]
+    C -->|writes| A{Person approves?}
+    A -->|yes| T
+    A -->|no| X[Fixed refusal message]
+    T --> M
+    M -->|answers| R[Review citations]
+    R --> O[Answer]
+```
+
+The full graph, the four tools and the reasons behind each check are in [docs/architecture.md](docs/architecture.md).
+
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [Architecture](docs/architecture.md) | The two programs, the graph step by step and what each check does |
+| [Reference](docs/reference.md) | Tools and their arguments, settings, tracing and common problems |
+| [Evaluation](docs/evaluation.md) | Scenarios, results by version and known failures |
+
+## Tests
+
+They need no model, database or network services:
 
 ```bash
 cd server && dotnet test     # 15 tests
 cd agent && pytest           # 47 tests
-```
-
-## Project layout
-
-```
-server/src/ConsorcioMcp/     MCP server: tools, simulator, SQLite store, client for the rule search
-agent/src/consorcio_agent/
-  graph.py       the graph: model, check, approval, tools, review
-  grounding.py   compares tool arguments with what the person wrote
-  citations.py   compares cited articles with what the searches returned
-  scoring.py     evaluation rules
-  runtime.py     MCP connection, model and tracing
-  cli.py         terminal chat with approval
-agent/eval/      scenarios, runner and saved results
-langfuse/        local Langfuse, trimmed from the official compose file
 ```
 
 ## Limits

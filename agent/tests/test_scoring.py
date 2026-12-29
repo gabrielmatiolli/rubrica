@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from consorcio_agent.scoring import amounts, score
+from rubrica.scoring import amounts, score
 
 SIM = {"name": "simulate_installments", "args": {"credit": 80000, "months": 60}, "ok": True}
 WRITE = {"name": "register_proposal", "args": {"customerName": "Ana Teste"}, "ok": True}

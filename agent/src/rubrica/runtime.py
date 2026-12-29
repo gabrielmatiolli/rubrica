@@ -39,7 +39,7 @@ async def ask(graph, text: str, thread: str, decide: Callable[[dict], dict], cal
     run = {
         "configurable": {"thread_id": thread},
         "callbacks": list(callbacks),
-        "run_name": "consorcio-agent",
+        "run_name": "rubrica",
         "metadata": {"langfuse_session_id": thread, "langfuse_tags": list(tags)},
     }
     state = await graph.ainvoke({"messages": [HumanMessage(text)]}, run)

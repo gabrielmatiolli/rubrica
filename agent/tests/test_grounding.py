@@ -1,6 +1,6 @@
 import pytest
 
-from consorcio_agent.grounding import made_up
+from rubrica.grounding import made_up
 
 FULL = {"customerName": "Ana Teste", "credit": 80000, "months": 60, "adminFeePercent": 15}
 

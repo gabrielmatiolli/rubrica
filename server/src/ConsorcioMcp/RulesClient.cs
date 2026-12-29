@@ -12,13 +12,13 @@ internal sealed record SearchRow(
     [property: JsonPropertyName("url")] string Url,
     [property: JsonPropertyName("rerank_score")] double Score);
 
-/// <summary>Searches the official texts through the rag-consorcio API (project 1).</summary>
+/// <summary>Searches the official texts through the Inciso API.</summary>
 public sealed class RulesClient(HttpClient http)
 {
     public const int MaxPassages = 3;
 
     /// <summary>
-    /// Passages scoring further than this from the best one are dropped. On project 1's 27
+    /// Passages scoring further than this from the best one are dropped. On Inciso's 27 original
     /// questions, 2 points keep the right article as often as always sending three (26 of 27),
     /// with 1.9 passages on average. The small model mixes in whatever else it is given.
     /// </summary>

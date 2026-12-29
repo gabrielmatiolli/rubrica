@@ -6,8 +6,8 @@ from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
 
-from consorcio_agent.graph import MAX_TOOL_ROUNDS, NOT_CONFIRMED, build_graph, needs_approval
-from consorcio_agent.runtime import ask
+from rubrica.graph import MAX_TOOL_ROUNDS, NOT_CONFIRMED, build_graph, needs_approval
+from rubrica.runtime import ask
 
 
 def call(name, id="c1", **args):

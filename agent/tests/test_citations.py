@@ -1,6 +1,6 @@
 import pytest
 
-from consorcio_agent.citations import articles, unsupported
+from rubrica.citations import articles, unsupported
 
 FOUND = '[{"source":"Resolução","article":"13","content":"Art. 13. É admitida... observado o art. 47."}]'
 

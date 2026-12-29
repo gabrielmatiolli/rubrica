@@ -14,9 +14,9 @@ import time
 import uuid
 from pathlib import Path
 
-from consorcio_agent import config
-from consorcio_agent.runtime import ask, create_agent, tracing_callbacks
-from consorcio_agent.scoring import score
+from rubrica import config
+from rubrica.runtime import ask, create_agent, tracing_callbacks
+from rubrica.scoring import score
 
 HERE = Path(__file__).parent
 

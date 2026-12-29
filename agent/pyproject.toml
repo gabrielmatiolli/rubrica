@@ -1,5 +1,5 @@
 [project]
-name = "consorcio-agent"
+name = "rubrica"
 version = "0.1.0"
 description = "Agente em LangGraph que usa um servidor MCP em C# e pede aprovação antes de gravar."
 requires-python = ">=3.11"
@@ -16,7 +16,7 @@ dependencies = [
 dev = ["pytest>=9", "pytest-asyncio>=1.5"]
 
 [project.scripts]
-consorcio-agent = "consorcio_agent.cli:main"
+rubrica = "rubrica.cli:main"
 
 [build-system]
 requires = ["setuptools>=69"]
